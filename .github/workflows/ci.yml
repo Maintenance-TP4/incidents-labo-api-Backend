@@ -74,3 +74,18 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+            # Configurer Docker Buildx
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Construire et valider l'image Docker
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: true
+          tags: incidents-labo-api-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
