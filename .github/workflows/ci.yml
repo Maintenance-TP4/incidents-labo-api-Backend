@@ -45,6 +45,14 @@ jobs:
       - name: Permission Maven Wrapper
         run: chmod +x mvnw
 
-      # Compilation et exécution des tests
+      # Compilation, tests et couverture JaCoCo
       - name: Build et tests Maven
         run: ./mvnw -B clean verify
+
+      # Publication du rapport de couverture
+      - name: Publier le rapport JaCoCo
+        uses: actions/upload-artifact@v5
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
+          if-no-files-found: error
