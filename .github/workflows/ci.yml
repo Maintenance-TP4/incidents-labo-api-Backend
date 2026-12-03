@@ -51,7 +51,7 @@ jobs:
 
       # Publication du rapport de couverture
       - name: Publier le rapport JaCoCo
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: jacoco-report
           path: target/site/jacoco/
