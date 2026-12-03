@@ -19,6 +19,16 @@
 
     <properties>
         <java.version>25</java.version>
+
+        <!-- Configuration SonarCloud -->
+        <sonar.organization>maintenance-tp4</sonar.organization>
+        <sonar.projectKey>Maintenance-TP4_incidents-labo-api-Backend</sonar.projectKey>
+        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
+
+        <!-- Rapport de couverture JaCoCo -->
+        <sonar.coverage.jacoco.xmlReportPaths>
+            ${project.build.directory}/site/jacoco/jacoco.xml
+        </sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencies>
