@@ -8,6 +8,8 @@ on:
       - 'feature/**'
       - 'release/**'
       - 'hotfix/**'
+    tags:
+      - 'v*.*.*'
 
   pull_request:
     branches:
@@ -17,11 +19,21 @@ on:
 
   workflow_dispatch:
 
-# Limiter les permissions du pipeline
+# Permissions globales minimales
 permissions:
   contents: read
 
+# Variables globales
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: maintenance-tp4/incidents-labo-api-backend
+  LOCAL_IMAGE: incidents-labo-api-backend:ci
+
 jobs:
+
+  # ==========================================
+  # 1. Compilation, tests et securite
+  # ==========================================
 
   build-and-test:
 
@@ -30,15 +42,13 @@ jobs:
 
     steps:
 
-      # 1. Récupération du code source
-
+      # Recuperation du code source
       - name: Checkout du code
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      # 2. Configuration de Java et Maven
-
+      # Installation de Java 25 et cache Maven
       - name: Configuration de Java 25
         uses: actions/setup-java@v5
         with:
@@ -54,15 +64,15 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      # Autoriser l'exécution de Maven Wrapper
+      # Autoriser Maven Wrapper
       - name: Permission Maven Wrapper
         run: chmod +x mvnw
 
-      # 3. Compilation et tests
+      # Compilation, tests et couverture JaCoCo
       - name: Build et tests Maven
         run: ./mvnw -B clean verify
 
-      # Publication du rapport de couverture JaCoCo
+      # Publication du rapport JaCoCo
       - name: Publier le rapport JaCoCo
         uses: actions/upload-artifact@v6
         with:
@@ -70,20 +80,19 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: error
 
-      # 4. Analyse de la qualité avec SonarCloud
+      # Analyse SonarCloud
       - name: Analyse SonarCloud
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
 
-          # 5. Construction de l'image Docker
-      # Configurer Docker Buildx
+      # Configuration Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      # Construire et valider l'image Docker
+      # Construction de l'image Docker
       - name: Build Docker image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
@@ -91,17 +100,109 @@ jobs:
           file: ./Dockerfile
           push: false
           load: true
-          tags: incidents-labo-api-backend:ci
+          tags: ${{ env.LOCAL_IMAGE }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.description=API de signalement des incidents de laboratoire
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # 6. Analyse de sécurité avec Trivy
+      # Analyse de securite Trivy
       - name: Scan Docker image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: 'incidents-labo-api-backend:ci'
+          image-ref: ${{ env.LOCAL_IMAGE }}
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
           vuln-type: 'os,library'
           severity: 'HIGH,CRITICAL'
+
+      # Sauvegarder uniquement l'image validee
+      - name: Exporter l'image Docker
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        run: docker save "$LOCAL_IMAGE" -o backend-image.tar
+
+      # Transferer l'image au job de publication
+      - name: Publier l'artefact Docker
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: actions/upload-artifact@v6
+        with:
+          name: backend-docker-image
+          path: backend-image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # ==========================================
+  # 2. Publication de l'image sur GHCR
+  # ==========================================
+
+  publish-image:
+
+    name: Publish Docker Image
+    runs-on: ubuntu-latest
+
+    # Attendre la reussite du premier job
+    needs: build-and-test
+
+    # Publier uniquement sur main ou sur un tag
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+
+    # Permissions specifiques a GHCR
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+
+      # Recuperer l'image deja analysee par Trivy
+      - name: Telecharger l'image Docker
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: backend-docker-image
+
+      # Charger l'image dans Docker
+      - name: Charger l'image Docker
+        run: docker load -i backend-image.tar
+
+      # Authentification a GHCR
+      - name: Connexion a GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login "$REGISTRY" \
+            --username "$GITHUB_ACTOR" \
+            --password-stdin
+
+      # Publication de l'image avec le SHA du commit
+      - name: Publier l'image avec le SHA
+        run: |
+          IMAGE="$REGISTRY/$IMAGE_NAME"
+
+          docker tag "$LOCAL_IMAGE" "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+
+      # Publication du tag latest depuis main
+      - name: Publier l'image latest
+        if: github.ref == 'refs/heads/main'
+        run: |
+          IMAGE="$REGISTRY/$IMAGE_NAME"
+
+          docker tag "$LOCAL_IMAGE" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+
+      # Publication d'une version SemVer
+      - name: Publier l'image versionnee
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          IMAGE="$REGISTRY/$IMAGE_NAME"
+          VERSION="${GITHUB_REF_NAME#v}"
+
+          docker tag "$LOCAL_IMAGE" "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION"
+
+      # Fermer la session GHCR
+      - name: Deconnexion de GHCR
+        if: always()
+        run: docker logout "$REGISTRY"
