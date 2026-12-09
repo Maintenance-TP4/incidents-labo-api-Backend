@@ -28,7 +28,13 @@ RUN ./mvnw -B clean package -DskipTests
 # Étape 2 : Exécution du backend
 # ==========================================
 
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:25-jre AS runtime
+
+# Mettre à jour les paquets système pour corriger
+# les vulnérabilités détectées par Trivy
+RUN apt-get update && \
+    apt-get upgrade -y && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

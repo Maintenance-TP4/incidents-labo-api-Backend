@@ -100,6 +100,8 @@ jobs:
           file: ./Dockerfile
           push: false
           load: true
+          pull: true
+          no-cache-filters: runtime
           tags: ${{ env.LOCAL_IMAGE }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
