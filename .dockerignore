@@ -1,0 +1,31 @@
+# Git et GitHub
+.git
+.github
+.gitignore
+
+# Fichiers générés par Maven
+target/
+
+# Environnements de développement
+.idea/
+.vscode/
+*.iml
+
+# Documentation
+README.md
+CHANGELOG.md
+*.md
+
+# Fichiers temporaires
+*.log
+*.tmp
+
+# Variables d'environnement et secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Fichiers système
+.DS_Store
+Thumbs.db
