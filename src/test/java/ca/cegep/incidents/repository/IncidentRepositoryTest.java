@@ -1,20 +1,24 @@
 package ca.cegep.incidents.repository;
 
-import ca.cegep.incidents.model.Incident;
-import org.junit.jupiter.api.Test;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+import ca.cegep.incidents.model.Incident;
+import ca.cegep.incidents.model.Priorite;
+import ca.cegep.incidents.model.Statut;
 
 class IncidentRepositoryTest {
 
-    private final IncidentRepository repository = new IncidentRepository();
+    private final IncidentRepository repository =
+            new IncidentRepository();
 
     @Test
     void findAll_retourneLesIncidentsInitiaux() {
+
         List<Incident> incidents = repository.findAll();
 
         assertEquals(2, incidents.size());
@@ -22,7 +26,16 @@ class IncidentRepositoryTest {
 
     @Test
     void save_assigneUnIdQuandAbsent() {
-        Incident incident = new Incident(null, "Test", "BASSE", "OUVERT", 1L, LocalDateTime.now(), null);
+
+        Incident incident = new Incident(
+                null,
+                "Test",
+                Priorite.BASSE,
+                Statut.OUVERT,
+                1L,
+                LocalDateTime.now(),
+                null
+        );
 
         Incident sauvegarde = repository.save(incident);
 
@@ -31,6 +44,7 @@ class IncidentRepositoryTest {
 
     @Test
     void findById_retourneVideQuandIdInconnu() {
+
         Optional<Incident> resultat = repository.findById(999L);
 
         assertTrue(resultat.isEmpty());
@@ -38,11 +52,22 @@ class IncidentRepositoryTest {
 
     @Test
     void deleteById_retireLIncidentDeLaListe() {
+
         Incident incident = repository.save(
-                new Incident(null, "À supprimer", "BASSE", "OUVERT", 1L, LocalDateTime.now(), null));
+                new Incident(
+                        null,
+                        "À supprimer",
+                        Priorite.BASSE,
+                        Statut.OUVERT,
+                        1L,
+                        LocalDateTime.now(),
+                        null
+                )
+        );
 
         repository.deleteById(incident.getId());
 
-        assertTrue(repository.findById(incident.getId()).isEmpty());
+        assertTrue(
+                repository.findById(incident.getId()).isEmpty());
     }
 }

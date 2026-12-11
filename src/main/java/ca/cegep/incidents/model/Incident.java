@@ -1,29 +1,46 @@
 package ca.cegep.incidents.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * MODÈLE : un incident signalé par un étudiant sur un {@link Poste} d'un local.
- * Code smell volontaire (semaine 6) : Primitive Obsession — {@code priorite} et {@code statut}
- * sont représentés par de simples {@code String} partout dans le code (modèle, service,
- * contrôleur) plutôt que par des enums, ce qui autorise des valeurs invalides et disperse la
- * logique de validation/transition. À réusiner avec des enums (ex. {@code Priorite}, {@code Statut}).
+ * Modèle représentant un incident informatique.
+ *
+ * Les priorités et statuts utilisent des enums.
+ * Chaque incident conserve également son historique
+ * de statuts et ses commentaires.
  */
 public class Incident {
 
     private Long id;
     private String description;
-    private String priorite; // BASSE, MOYENNE ou HAUTE
-    private String statut; // OUVERT, ASSIGNE, EN_COURS, RESOLU ou FERME
+    private Priorite priorite;
+    private Statut statut;
     private Long posteId;
     private LocalDateTime dateSignalement;
     private String technicienAssigne;
 
+    private final List<HistoriqueStatut> historique =
+            new ArrayList<>();
+
+    private final List<Commentaire> commentaires =
+            new ArrayList<>();
+
+    private long prochainCommentaireId = 1;
+
     public Incident() {
     }
 
-    public Incident(Long id, String description, String priorite, String statut, Long posteId,
-            LocalDateTime dateSignalement, String technicienAssigne) {
+    public Incident(
+            Long id,
+            String description,
+            Priorite priorite,
+            Statut statut,
+            Long posteId,
+            LocalDateTime dateSignalement,
+            String technicienAssigne) {
+
         this.id = id;
         this.description = description;
         this.priorite = priorite;
@@ -31,6 +48,16 @@ public class Incident {
         this.posteId = posteId;
         this.dateSignalement = dateSignalement;
         this.technicienAssigne = technicienAssigne;
+
+        if (statut != null) {
+            historique.add(new HistoriqueStatut(
+                    null,
+                    statut,
+                    dateSignalement != null
+                            ? dateSignalement
+                            : LocalDateTime.now()
+            ));
+        }
     }
 
     public Long getId() {
@@ -49,20 +76,38 @@ public class Incident {
         this.description = description;
     }
 
-    public String getPriorite() {
+    public Priorite getPriorite() {
         return priorite;
     }
 
-    public void setPriorite(String priorite) {
+    public void setPriorite(Priorite priorite) {
         this.priorite = priorite;
     }
 
-    public String getStatut() {
+    public Statut getStatut() {
         return statut;
     }
 
-    public void setStatut(String statut) {
-        this.statut = statut;
+    /**
+     * Enregistre automatiquement les changements de statut.
+     */
+    public void setStatut(Statut nouveauStatut) {
+
+        if (nouveauStatut == null) {
+            throw new IllegalArgumentException(
+                    "Le statut est obligatoire");
+        }
+
+        if (this.statut != nouveauStatut) {
+
+            historique.add(new HistoriqueStatut(
+                    this.statut,
+                    nouveauStatut,
+                    LocalDateTime.now()
+            ));
+
+            this.statut = nouveauStatut;
+        }
     }
 
     public Long getPosteId() {
@@ -77,7 +122,9 @@ public class Incident {
         return dateSignalement;
     }
 
-    public void setDateSignalement(LocalDateTime dateSignalement) {
+    public void setDateSignalement(
+            LocalDateTime dateSignalement) {
+
         this.dateSignalement = dateSignalement;
     }
 
@@ -85,7 +132,52 @@ public class Incident {
         return technicienAssigne;
     }
 
-    public void setTechnicienAssigne(String technicienAssigne) {
+    public void setTechnicienAssigne(
+            String technicienAssigne) {
+
         this.technicienAssigne = technicienAssigne;
+    }
+
+    /**
+     * Retourne une copie non modifiable de l'historique.
+     */
+    public List<HistoriqueStatut> getHistorique() {
+        return List.copyOf(historique);
+    }
+
+    /**
+     * Retourne une copie non modifiable des commentaires.
+     */
+    public List<Commentaire> getCommentaires() {
+        return List.copyOf(commentaires);
+    }
+
+    /**
+     * Ajoute un commentaire après validation.
+     */
+    public Commentaire ajouterCommentaire(
+            String auteur,
+            String contenu) {
+
+        if (auteur == null || auteur.isBlank()) {
+            throw new IllegalArgumentException(
+                    "L'auteur est obligatoire");
+        }
+
+        if (contenu == null || contenu.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Le contenu du commentaire est obligatoire");
+        }
+
+        Commentaire commentaire = new Commentaire(
+                prochainCommentaireId++,
+                auteur.trim(),
+                contenu.trim(),
+                LocalDateTime.now()
+        );
+
+        commentaires.add(commentaire);
+
+        return commentaire;
     }
 }
