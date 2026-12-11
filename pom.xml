@@ -7,18 +7,28 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.0</version>
+        <version>4.1.3</version>
         <relativePath/>
     </parent>
 
     <groupId>ca.cegep</groupId>
     <artifactId>incidents-labo-api</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>incidents-labo-api</name>
     <description>API de signalement des postes informatiques problématiques des labos</description>
 
     <properties>
         <java.version>25</java.version>
+
+        <!-- Configuration SonarCloud -->
+        <sonar.organization>maintenance-tp4</sonar.organization>
+        <sonar.projectKey>Maintenance-TP4_incidents-labo-api-Backend</sonar.projectKey>
+        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
+
+        <!-- Rapport de couverture JaCoCo -->
+        <sonar.coverage.jacoco.xmlReportPaths>
+            ${project.build.directory}/site/jacoco/jacoco.xml
+        </sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencies>
@@ -43,6 +53,33 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- JaCoCo : mesure de la couverture des tests -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+
+                <executions>
+
+                    <!-- Active JaCoCo avant les tests -->
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+
+                    <!-- Génère le rapport de couverture -->
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+
+                </executions>
             </plugin>
         </plugins>
     </build>
