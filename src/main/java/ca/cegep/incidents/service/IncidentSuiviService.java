@@ -1,6 +1,10 @@
 package ca.cegep.incidents.service;
 
+import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -105,8 +109,73 @@ public class IncidentSuiviService {
                 compterStatut(incidents, Statut.EN_COURS),
                 compterStatut(incidents, Statut.RESOLU),
                 compterStatut(incidents, Statut.FERME),
-                prioriteHaute
+                prioriteHaute,
+                calculerTempsMoyenResolution(incidents),
+                trouverPostePlusSignale(incidents)
         );
+    }
+
+    /**
+     * Calcule le temps moyen de resolution en heures.
+     * Les incidents sans date de resolution sont exclus.
+     */
+    private Double calculerTempsMoyenResolution(
+            List<Incident> incidents) {
+
+        var moyenne = incidents.stream()
+                .map(this::calculerTempsResolution)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .average();
+
+        return moyenne.isPresent()
+                ? moyenne.getAsDouble()
+                : null;
+    }
+
+    private Double calculerTempsResolution(Incident incident) {
+
+        if (incident.getDateSignalement() == null) {
+            return null;
+        }
+
+        return incident.getHistorique().stream()
+                .filter(h -> h.nouveauStatut() == Statut.RESOLU
+                        || h.nouveauStatut() == Statut.FERME)
+                .map(HistoriqueStatut::dateModification)
+                .filter(Objects::nonNull)
+                .filter(date -> !date.isBefore(
+                        incident.getDateSignalement()))
+                .min(Comparator.naturalOrder())
+                .map(date -> Duration.between(
+                        incident.getDateSignalement(), date
+                ).toSeconds() / 3600.0)
+                .orElse(null);
+    }
+
+    /**
+     * Retourne le poste ayant le plus d'incidents.
+     * En cas d'egalite, le plus petit identifiant est retenu.
+     */
+    private Long trouverPostePlusSignale(
+            List<Incident> incidents) {
+
+        return incidents.stream()
+                .map(Incident::getPosteId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.groupingBy(
+                        id -> id,
+                        Collectors.counting()))
+                .entrySet()
+                .stream()
+                .sorted(Comparator
+                        .<Map.Entry<Long, Long>>comparingLong(
+                                Map.Entry::getValue)
+                        .reversed()
+                        .thenComparing(Map.Entry::getKey))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(null);
     }
 
     private long compterStatut(

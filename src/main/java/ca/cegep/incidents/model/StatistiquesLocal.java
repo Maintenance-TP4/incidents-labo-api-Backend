@@ -13,6 +13,8 @@ public record StatistiquesLocal(
         long incidentsEnCours,
         long incidentsResolus,
         long incidentsFermes,
-        long incidentsPrioriteHaute
+        long incidentsPrioriteHaute,
+        Double tempsMoyenResolutionHeures,
+        Long postePlusSignaleId
 ) {
 }
