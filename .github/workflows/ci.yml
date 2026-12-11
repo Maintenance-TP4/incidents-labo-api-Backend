@@ -88,6 +88,26 @@ jobs:
         run: |
           ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
 
+  build-docker:
+    name: Build Docker (${{ matrix.arch }})
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+
+    env:
+      LOCAL_IMAGE: incidents-labo-api-backend:ci-${{ matrix.arch }}
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v5
+
+      - name: Configuration QEMU
+        uses: docker/setup-qemu-action@v3
+
       # Configuration Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -100,6 +120,7 @@ jobs:
           file: ./Dockerfile
           push: false
           load: true
+          platforms: linux/${{ matrix.arch }}
           pull: true
           no-cache-filters: runtime
           tags: ${{ env.LOCAL_IMAGE }}
@@ -107,8 +128,8 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.description=API de signalement des incidents de laboratoire
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=backend-${{ matrix.arch }}
 
       # Analyse de securite Trivy
       - name: Scan Docker image with Trivy
@@ -121,18 +142,22 @@ jobs:
           vuln-type: 'os,library'
           severity: 'HIGH,CRITICAL'
 
+      - name: Verifier le runtime Java
+        run: |
+          docker run --rm --platform linux/${{ matrix.arch }} --entrypoint java "$LOCAL_IMAGE" -version
+
       # Sauvegarder uniquement l'image validee
       - name: Exporter l'image Docker
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-        run: docker save "$LOCAL_IMAGE" -o backend-image.tar
+        run: docker save "$LOCAL_IMAGE" -o backend-image-${{ matrix.arch }}.tar
 
       # Transferer l'image au job de publication
       - name: Publier l'artefact Docker
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: actions/upload-artifact@v6
         with:
-          name: backend-docker-image
-          path: backend-image.tar
+          name: backend-docker-image-${{ matrix.arch }}
+          path: backend-image-${{ matrix.arch }}.tar
           if-no-files-found: error
           retention-days: 1
 
@@ -141,74 +166,68 @@ jobs:
   # ==========================================
 
   publish-image:
-
-    name: Publish Docker Image
+    name: Publish Multi-Architecture Image
     runs-on: ubuntu-latest
+    needs: build-docker
 
-    # Attendre la reussite du premier job
-    needs: build-and-test
-
-    # Publier uniquement sur main ou sur un tag
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
 
-    # Permissions specifiques a GHCR
     permissions:
       contents: read
       packages: write
 
     steps:
-
-      # Recuperer l'image deja analysee par Trivy
-      - name: Telecharger l'image Docker
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - name: Telecharger les images validees
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
-          name: backend-docker-image
+          pattern: backend-docker-image-*
+          path: artifacts
 
-      # Charger l'image dans Docker
-      - name: Charger l'image Docker
-        run: docker load -i backend-image.tar
+      - name: Configurer Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      # Authentification a GHCR
       - name: Connexion a GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$GHCR_TOKEN" | docker login "$REGISTRY" \
-            --username "$GITHUB_ACTOR" \
-            --password-stdin
+          echo "$GHCR_TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
 
-      # Publication de l'image avec le SHA du commit
-      - name: Publier l'image avec le SHA
+      - name: Publier les images par architecture
         run: |
           IMAGE="$REGISTRY/$IMAGE_NAME"
 
-          docker tag "$LOCAL_IMAGE" "$IMAGE:sha-$GITHUB_SHA"
-          docker push "$IMAGE:sha-$GITHUB_SHA"
+          for ARCH in amd64 arm64; do
+            docker load -i "artifacts/backend-docker-image-$ARCH/backend-image-$ARCH.tar"
 
-      # Publication du tag latest depuis main
-      - name: Publier l'image latest
-        if: github.ref == 'refs/heads/main'
+            SOURCE="incidents-labo-api-backend:ci-$ARCH"
+
+            test "$(docker image inspect --format '{{.Architecture}}' "$SOURCE")" = "$ARCH"
+
+            docker tag "$SOURCE" "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+            docker push "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+          done
+
+      - name: Publier les manifestes multi-architecture
         run: |
           IMAGE="$REGISTRY/$IMAGE_NAME"
+          TAGS=(--tag "$IMAGE:sha-$GITHUB_SHA")
 
-          docker tag "$LOCAL_IMAGE" "$IMAGE:latest"
-          docker push "$IMAGE:latest"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            TAGS+=(--tag "$IMAGE:latest")
+          fi
 
-      # Publication d'une version SemVer
-      - name: Publier l'image versionnee
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          IMAGE="$REGISTRY/$IMAGE_NAME"
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAGS+=(--tag "$IMAGE:${GITHUB_REF_NAME#v}")
+          fi
 
-          docker tag "$LOCAL_IMAGE" "$IMAGE:$VERSION"
-          docker push "$IMAGE:$VERSION"
+          docker buildx imagetools create "${TAGS[@]}" "$IMAGE:sha-$GITHUB_SHA-amd64" "$IMAGE:sha-$GITHUB_SHA-arm64"
 
-      # Fermer la session GHCR
+          docker buildx imagetools inspect "$IMAGE:sha-$GITHUB_SHA"
+
       - name: Deconnexion de GHCR
         if: always()
         run: docker logout "$REGISTRY"
-  
+
   # 3. Creation automatique de GitHub Release
 
   create-release:
