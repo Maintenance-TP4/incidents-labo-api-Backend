@@ -4,7 +4,7 @@ Toutes les modifications importantes du backend sont documentées dans ce fichie
 
 Le projet respecte le versionnage sémantique (SemVer).
 
-## [Unreleased]
+## [1.1.0]
 
 ### Added
 
@@ -15,11 +15,23 @@ Le projet respecte le versionnage sémantique (SemVer).
 - Analyse de sécurité Trivy.
 - Configuration de la publication automatique sur GHCR.
 - Configuration de la création automatique des GitHub Releases.
+- Recherche et filtrage avancé des incidents.
+- Export CSV des incidents.
+- Historique des changements de statut.
+- Commentaires horodatés sur les incidents.
+- Statistiques des incidents par local.
+- Ajout des manifestes Kubernetes.
+- Ajout du chart Helm backend.
+- Configuration des sondes startup, readiness et liveness.
+- Configuration du Service ClusterIP et du ConfigMap.
 
 ### Changed
 
 - Mise à jour des dépendances Spring Boot.
 - Sécurisation des actions GitHub avec des SHA complets.
+- Adaptation du pipeline Docker aux architectures AMD64 et ARM64.
+- Configuration de la publication des images multi-architecture sur GHCR.
+- Configuration d'un seul réplica backend en raison du stockage en mémoire.
 
 ### Fixed
 
