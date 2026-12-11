@@ -4,6 +4,30 @@ Toutes les modifications importantes du backend sont documentées dans ce fichie
 
 Le projet respecte le versionnage sémantique (SemVer).
 
+## [1.2.0]
+
+### Added
+
+- Calcul du temps moyen de résolution des incidents par local.
+- Identification du poste le plus signalé.
+- Gestion des statistiques indisponibles et des égalités.
+- Ajout de six tests unitaires JUnit.
+
+### Changed
+
+- Extension additive du contrat REST des statistiques.
+- Réutilisation de l'historique horodaté des changements de statut.
+- Passage de 70 à 76 tests automatisés réussis localement.
+- Actualisation du chart Helm et des références GHCR.
+- Mise à jour de la documentation.
+
+### Fixed
+
+- Conversion des dates en instants pour le calcul des durées,
+  conformément à la règle de fiabilité SonarCloud.
+
+Version mineure SemVer : ajout compatible au contrat REST.
+
 ## [1.1.0]
 
 ### Added

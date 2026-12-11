@@ -124,17 +124,17 @@ un manifeste multi-architecture sur GHCR.
 - Push sur main : tags `latest` et `sha-<commit>`.
 - Push d'un tag Git vX.Y.Z : image Docker taguée X.Y.Z.
 
-Par exemple, le tag Git v1.1.0 correspond à l'image :
+Par exemple, le tag Git v1.2.0 correspond à l'image :
 
 ```bash
-docker pull ghcr.io/maintenance-tp4/incidents-labo-api-backend:1.1.0
+docker pull ghcr.io/maintenance-tp4/incidents-labo-api-backend:1.2.0
 ```
 
 Une authentification est nécessaire si l'image est privée.
 
 La publication des images identifiées par leur SHA
 a été validée sur Azure AKS. La publication officielle
-du tag v1.1.0 est effectuée séparément.
+du tag v1.2.0 est effectuée séparément.
 
 ## Pipeline CI/CD
 
@@ -160,10 +160,10 @@ dans des jobs distincts.
 Les dépendances externes du pipeline sont sécurisées
 par des SHA de commit complets.
 
-La validation locale de la version 1.1.0 a donné les résultats suivants :
+La validation locale de la version 1.2.0 a donné les résultats suivants :
 
 - Java 25 LTS.
-- 70 tests automatisés réussis.
+- 76 tests automatisés réussis.
 - Compilation Maven réussie.
 - Rapport JaCoCo généré.
 - Validation actionlint réussie.
@@ -276,7 +276,7 @@ Après la publication de l'image Docker :
 
 ```bash
 kubectl get secret ghcr-secret -n 6176721
-helm upgrade --install labfix-backend helm/labfix-backend --namespace 6176721 --set image.tag=1.1.0 --wait --timeout 5m
+helm upgrade --install labfix-backend helm/labfix-backend --namespace 6176721 --set image.tag=1.2.0 --wait --timeout 5m
 ```
 
 ### Vérification du déploiement
@@ -387,3 +387,38 @@ modifiés et les commentaires ajoutés.
 ## Frontend
 
 [Dépôt GitHub du frontend](https://github.com/Maintenance-TP4/incidents-labo-api-Frontend)
+
+
+## Statistiques par local — version 1.2.0
+
+Endpoint REST :
+
+```http
+GET /api/locaux/{id}/statistiques
+```
+
+Les statistiques existantes sont conservées. La version 1.2.0
+complète le contrat avec :
+
+- `incidentsOuverts` : nombre d'incidents au statut OUVERT.
+- `tempsMoyenResolutionHeures` : durée moyenne en heures entre
+  le signalement et le premier passage valide à RESOLU ou FERME.
+- `postePlusSignaleId` : identifiant du poste ayant reçu le plus
+  de signalements dans le local.
+
+Les incidents des autres locaux sont exclus des calculs.
+En cas d'égalité, le plus petit identifiant de poste est retenu.
+Une statistique indisponible est représentée par null.
+
+Le calcul des durées convertit les dates locales en instants
+en utilisant le fuseau horaire du serveur. Le modèle hérité
+ne conserve pas le décalage horaire original.
+
+Six nouveaux tests JUnit couvrent les calculs et les cas limites,
+portant le total validé localement à 76 tests.
+
+### Justification SemVer
+
+La version 1.2.0 est une version mineure : les nouveaux champs
+étendent le contrat REST sans supprimer les champs existants
+ni modifier le chemin de l'endpoint.
