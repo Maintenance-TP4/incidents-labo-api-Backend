@@ -27,6 +27,10 @@ Maintenance de logiciel au Cégep Marie-Victorin.
 - Docker
 - Trivy
 - GitHub Container Registry (GHCR)
+- Kubernetes
+- Helm 4
+- Azure Kubernetes Service (AKS)
+- OpenID Connect (OIDC)
 
 ## Architecture
 
@@ -128,7 +132,9 @@ docker pull ghcr.io/maintenance-tp4/incidents-labo-api-backend:1.1.0
 
 Une authentification est nécessaire si l'image est privée.
 
-La publication effective de la version 1.1.0 reste à valider.
+La publication des images identifiées par leur SHA
+a été validée sur Azure AKS. La publication officielle
+du tag v1.1.0 est effectuée séparément.
 
 ## Pipeline CI/CD
 
@@ -141,7 +147,10 @@ Le pipeline GitHub Actions automatise :
 5. La construction de l'image Docker.
 6. L'analyse de sécurité Trivy.
 7. La publication de l'image sur GHCR.
-8. La création des GitHub Releases.
+8. La création des GitHub Releases lors des tags de version.
+9. L'authentification Azure avec OIDC lors d'un push sur main.
+10. Le déploiement automatique sur AKS avec Helm.
+11. La vérification du rollout Kubernetes.
 
 La publication dépend de la réussite des contrôles précédents.
 
@@ -246,7 +255,7 @@ n'est configuré actuellement.
 - Helm installé.
 - Namespace 6176721 disponible.
 - Secret ghcr-secret présent dans le namespace.
-- Image backend 1.1.0 publiée sur GHCR.
+- Une image backend publiée sur GHCR, identifiée par son SHA ou son tag de version.
 
 Le fichier `k8s/secret.example.yaml` ne contient aucun
 identifiant réel et ne doit pas être appliqué directement.
@@ -296,8 +305,84 @@ précédemment conservées en mémoire.
 Les manifestes Kubernetes et le chart Helm ont été générés
 et validés localement.
 
-La validation réelle sur Azure AKS, le déploiement continu
-et les tests d'intégration restent à effectuer.
+Le déploiement sur Azure AKS a été validé le 11 décembre 2026.
+
+- Un réplica backend disponible.
+- Service ClusterIP fonctionnel sur le port 8080.
+- API accessible via l'Ingress du frontend.
+- Liste des incidents retournée avec succès.
+- Images ARM64 déployées avec succès.
+- Déploiement continu GitHub Actions réussi.
+- Révision Helm 2 lors de la validation du CD.
+
+[Pipeline de validation](https://github.com/Maintenance-TP4/incidents-labo-api-Backend/actions/runs/48720848711)
+
+### Déploiement continu automatisé
+
+Le job `deploy` du workflow `.github/workflows/ci.yml`
+s'exécute après la publication des images sur GHCR,
+uniquement lors d'un push sur `main`.
+
+Le déploiement utilise une identité managée Azure
+et une fédération OpenID Connect (OIDC).
+
+Les identifiants sont configurés dans les secrets
+GitHub Actions :
+
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
+
+Aucun mot de passe Azure permanent n'est nécessaire.
+
+Le pipeline automatise les opérations suivantes :
+
+1. Installation de Helm et kubectl.
+2. Validation du chart Helm.
+3. Authentification auprès d'Azure avec OIDC.
+4. Récupération du contexte Kubernetes.
+5. Déploiement de l'image identifiée par `sha-<commit>`.
+6. Vérification du rollout Kubernetes.
+
+L'option `--rollback-on-failure` permet de revenir
+à la révision précédente en cas d'échec Helm.
+
+Le cluster AKS doit être démarré pour permettre
+le déploiement automatique.
+
+### Environnement de démonstration
+
+- Cluster : `aks-6176721`.
+- Groupe de ressources : `rg-6176721`.
+- Namespace : `6176721`.
+- Architecture du nœud : ARM64.
+- Contrôleur Ingress : NGINX.
+- Application : http://4.172.125.41/
+- API : http://4.172.125.41/api/incidents
+
+L'adresse publique correspond à l'environnement
+validé le 11 décembre 2026. Elle peut changer
+si l'infrastructure Azure est recréée.
+
+Vérification :
+
+```bash
+helm list -n 6176721
+kubectl get deployments -n 6176721
+curl -I http://4.172.125.41/
+curl -fsS http://4.172.125.41/api/incidents
+```
+
+Les données du backend sont conservées en mémoire.
+Un redémarrage du backend réinitialise les incidents
+modifiés et les commentaires ajoutés.
+
+### Références pédagogiques
+
+- [Semaine 11 — Kubernetes](https://github.com/cegepmv/420-515/blob/main/content/semaine-11/kubernetes-fondamentaux/index.md)
+- [Semaine 11 — Azure AKS](https://github.com/cegepmv/420-515/blob/main/content/semaine-11/azure-kubernetes-service/index.md)
+- [Semaine 12 — Helm et déploiement continu](https://github.com/cegepmv/420-515/blob/main/content/semaine-12/helm-deploiement-continu/index.md)
+
 
 ## Frontend
 
