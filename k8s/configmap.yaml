@@ -1,8 +1,0 @@
----
-# Source: labfix-backend/templates/configmap.yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: labfix-backend-config
-data:
-  SERVER_PORT: "8080"

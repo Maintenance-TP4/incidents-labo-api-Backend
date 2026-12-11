@@ -1,176 +1,60 @@
-# Incidents Labo API — Backend
+# incidents-labo-api — Backend
 
-![CI Backend](https://github.com/Maintenance-TP4/incidents-labo-api-Backend/actions/workflows/ci.yml/badge.svg?branch=main)
+API REST de signalement et de suivi des incidents sur les postes informatiques des locaux du Cégep.
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Maintenance-TP4_incidents-labo-api-Backend&metric=alert_status)](https://sonarcloud.io/dashboard?id=Maintenance-TP4_incidents-labo-api-Backend)
-
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Maintenance-TP4_incidents-labo-api-Backend&metric=coverage)](https://sonarcloud.io/dashboard?id=Maintenance-TP4_incidents-labo-api-Backend)
-
-## Description
-
-API REST permettant de signaler et de gérer les incidents
-liés aux postes informatiques des laboratoires.
-
-Projet réalisé dans le cadre du cours 420-515 —
-Maintenance de logiciel au Cégep Marie-Victorin.
-
-## Technologies
-
-- Java 25
-- Spring Boot
-- Maven
-- JUnit
-- JaCoCo
-- Swagger / OpenAPI
-- GitHub Actions
-- SonarCloud
-- Docker
-- Trivy
-- GitHub Container Registry (GHCR)
-
-## Architecture
-
-Le backend utilise une architecture en couches :
-
-- Controller : gestion des requêtes HTTP.
-- Service : logique métier.
-- Repository : accès aux données.
-- Model : représentation des entités.
-- Exception : gestion des erreurs.
-
-## Prérequis
-
-- Java 25
-- Git
-- Docker Desktop (pour l'exécution avec Docker)
-
-## Installation
-
-Cloner le dépôt :
-
-```bash
-git clone https://github.com/Maintenance-TP4/incidents-labo-api-Backend.git
-cd incidents-labo-api-Backend
-```
-
-## Exécution locale
-
-Sous Windows :
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-Sous Linux ou macOS :
+## Démarrer le projet
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-L'API est accessible sur :
+L'API démarre sur `http://localhost:8080`. La documentation interactive Swagger est disponible à
+`http://localhost:8080/swagger-ui.html`.
 
-http://localhost:8080
-
-Documentation Swagger :
-
-http://localhost:8080/swagger-ui.html
-
-## Tests et couverture
-
-Sous Windows :
-
-```powershell
-.\mvnw.cmd clean verify
-```
-
-Sous Linux ou macOS :
+## Lancer les tests
 
 ```bash
-./mvnw clean verify
+./mvnw test
 ```
 
-Le rapport JaCoCo est disponible dans :
+## Architecture (packages)
 
-`target/site/jacoco/index.html`
+| Package | Rôle |
+|---|---|
+| `model` | Entités du domaine (`Local`, `Poste`, `Incident`) |
+| `repository` | Accès aux données, en mémoire (`Map`), avec données d'exemple préchargées |
+| `service` | Logique métier et règles de validation |
+| `controller` | Points d'entrée REST (`@RestController`) |
+| `exception` | Exceptions métier et gestion centralisée des erreurs (`@RestControllerAdvice`) |
 
-## Docker
+## Points d'entrée (endpoints) principaux
 
-Construire l'image :
+| Méthode | URL | Description |
+|---|---|---|
+| GET | `/api/locaux` | Liste des locaux |
+| GET | `/api/locaux/{id}` | Détail d'un local |
+| POST | `/api/locaux` | Créer un local |
+| PUT | `/api/locaux/{id}` | Modifier un local |
+| DELETE | `/api/locaux/{id}` | Supprimer un local |
+| GET | `/api/postes?localId=` | Liste des postes (filtre optionnel par local) |
+| GET | `/api/postes/{id}` | Détail d'un poste |
+| POST | `/api/postes` | Créer un poste |
+| PATCH | `/api/postes/{id}/etat` | Changer l'état d'un poste |
+| DELETE | `/api/postes/{id}` | Supprimer un poste |
+| GET | `/api/incidents` | Liste des incidents |
+| GET | `/api/incidents/{id}` | Détail d'un incident |
+| POST | `/api/incidents` | Signaler un incident |
+| PUT | `/api/incidents/{id}` | Modifier un incident |
+| PATCH | `/api/incidents/{id}/statut` | Changer le statut d'un incident |
+| PATCH | `/api/incidents/{id}/assigner` | Assigner un technicien |
+| DELETE | `/api/incidents/{id}` | Supprimer un incident |
 
-```bash
-docker build -t incidents-labo-api-backend:local .
-```
+## État du build
 
-Démarrer le conteneur :
+<!-- Remplacez OWNER/REPO par l'organisation et le dépôt réels de votre équipe -->
+![Backend CI](https://github.com/OWNER/REPO/actions/workflows/backend-ci.yml/badge.svg)
 
-```bash
-docker run --rm -p 8080:8080 incidents-labo-api-backend:local
-```
+## Modèle de données
 
-## GitHub Container Registry
-
-Image prévue pour les livraisons officielles :
-
-`ghcr.io/maintenance-tp4/incidents-labo-api-backend`
-
-La publication et le téléchargement seront validés
-lors de la première release.
-
-## Pipeline CI/CD
-
-Le pipeline GitHub Actions automatise :
-
-1. La compilation Maven.
-2. L'exécution des tests.
-3. La génération du rapport JaCoCo.
-4. L'analyse SonarCloud.
-5. La construction de l'image Docker.
-6. L'analyse de sécurité Trivy.
-7. La publication de l'image sur GHCR.
-8. La création des GitHub Releases.
-
-La publication dépend de la réussite des contrôles précédents.
-
-## Stratégie Gitflow
-
-- `main` : versions stables.
-- `develop` : intégration.
-- `feature/*` : nouvelles fonctionnalités.
-- `release/*` : préparation des livraisons.
-- `hotfix/*` : corrections urgentes.
-
-Chaque modification passe par une Pull Request
-approuvée par un autre membre de l'équipe.
-
-## Versionnage
-
-Le projet utilise le versionnage sémantique (SemVer).
-
-- MAJOR : changement incompatible.
-- MINOR : nouvelle fonctionnalité compatible.
-- PATCH : correction de bogue.
-
-Consulter le fichier [CHANGELOG.md](CHANGELOG.md).
-
-## Maintenance du logiciel
-
-### Bogues corrigés
-
-À compléter pendant la phase de maintenance.
-
-### Code smells corrigés
-
-À compléter pendant la phase de réusinage.
-
-### Nouvelles fonctionnalités
-
-À compléter pendant la phase de développement.
-
-## Déploiement Kubernetes
-
-Le déploiement avec Kubernetes, Helm et Azure AKS
-sera documenté après sa configuration.
-
-## Frontend
-
-[Dépôt GitHub du frontend](https://github.com/Maintenance-TP4/incidents-labo-api-Frontend)
+Voir `ENONCE_PROJET.md` à la racine du projet pour le détail du modèle `Local` / `Poste` / `Incident`
+et le backlog de fonctionnalités à implémenter.
