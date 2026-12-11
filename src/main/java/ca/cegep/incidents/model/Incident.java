@@ -1,14 +1,15 @@
 package ca.cegep.incidents.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * MODÈLE : un incident signalé par un étudiant
- * sur un poste informatique d'un local.
+ * Modèle représentant un incident informatique.
  *
- * Réusinage du code smell Primitive Obsession :
- * les attributs priorite et statut utilisent désormais
- * des enums plutôt que des String.
+ * Les priorités et statuts utilisent des enums.
+ * Chaque incident conserve également son historique
+ * de statuts et ses commentaires.
  */
 public class Incident {
 
@@ -19,6 +20,14 @@ public class Incident {
     private Long posteId;
     private LocalDateTime dateSignalement;
     private String technicienAssigne;
+
+    private final List<HistoriqueStatut> historique =
+            new ArrayList<>();
+
+    private final List<Commentaire> commentaires =
+            new ArrayList<>();
+
+    private long prochainCommentaireId = 1;
 
     public Incident() {
     }
@@ -39,6 +48,16 @@ public class Incident {
         this.posteId = posteId;
         this.dateSignalement = dateSignalement;
         this.technicienAssigne = technicienAssigne;
+
+        if (statut != null) {
+            historique.add(new HistoriqueStatut(
+                    null,
+                    statut,
+                    dateSignalement != null
+                            ? dateSignalement
+                            : LocalDateTime.now()
+            ));
+        }
     }
 
     public Long getId() {
@@ -69,8 +88,26 @@ public class Incident {
         return statut;
     }
 
-    public void setStatut(Statut statut) {
-        this.statut = statut;
+    /**
+     * Enregistre automatiquement les changements de statut.
+     */
+    public void setStatut(Statut nouveauStatut) {
+
+        if (nouveauStatut == null) {
+            throw new IllegalArgumentException(
+                    "Le statut est obligatoire");
+        }
+
+        if (this.statut != nouveauStatut) {
+
+            historique.add(new HistoriqueStatut(
+                    this.statut,
+                    nouveauStatut,
+                    LocalDateTime.now()
+            ));
+
+            this.statut = nouveauStatut;
+        }
     }
 
     public Long getPosteId() {
@@ -87,6 +124,7 @@ public class Incident {
 
     public void setDateSignalement(
             LocalDateTime dateSignalement) {
+
         this.dateSignalement = dateSignalement;
     }
 
@@ -96,6 +134,50 @@ public class Incident {
 
     public void setTechnicienAssigne(
             String technicienAssigne) {
+
         this.technicienAssigne = technicienAssigne;
+    }
+
+    /**
+     * Retourne une copie non modifiable de l'historique.
+     */
+    public List<HistoriqueStatut> getHistorique() {
+        return List.copyOf(historique);
+    }
+
+    /**
+     * Retourne une copie non modifiable des commentaires.
+     */
+    public List<Commentaire> getCommentaires() {
+        return List.copyOf(commentaires);
+    }
+
+    /**
+     * Ajoute un commentaire après validation.
+     */
+    public Commentaire ajouterCommentaire(
+            String auteur,
+            String contenu) {
+
+        if (auteur == null || auteur.isBlank()) {
+            throw new IllegalArgumentException(
+                    "L'auteur est obligatoire");
+        }
+
+        if (contenu == null || contenu.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Le contenu du commentaire est obligatoire");
+        }
+
+        Commentaire commentaire = new Commentaire(
+                prochainCommentaireId++,
+                auteur.trim(),
+                contenu.trim(),
+                LocalDateTime.now()
+        );
+
+        commentaires.add(commentaire);
+
+        return commentaire;
     }
 }
