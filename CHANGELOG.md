@@ -22,6 +22,9 @@ Le projet respecte le versionnage sémantique (SemVer).
 - Statistiques des incidents par local.
 - Ajout des manifestes Kubernetes.
 - Ajout du chart Helm backend.
+- Ajout du déploiement continu sur Azure AKS.
+- Authentification Azure avec OIDC et une identité managée.
+- Vérification automatique du rollout Kubernetes.
 - Configuration des sondes startup, readiness et liveness.
 - Configuration du Service ClusterIP et du ConfigMap.
 
@@ -32,6 +35,9 @@ Le projet respecte le versionnage sémantique (SemVer).
 - Adaptation du pipeline Docker aux architectures AMD64 et ARM64.
 - Configuration de la publication des images multi-architecture sur GHCR.
 - Configuration d'un seul réplica backend en raison du stockage en mémoire.
+- Validation du déploiement sur Azure AKS.
+- Validation du pipeline de déploiement continu.
+- Mise à jour de la documentation finale.
 
 ### Fixed
 
