@@ -1,6 +1,8 @@
 package ca.cegep.incidents.service;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -139,16 +141,22 @@ public class IncidentSuiviService {
             return null;
         }
 
+        ZoneId zone = ZoneId.systemDefault();
+
+        Instant signalement = incident.getDateSignalement()
+                .atZone(zone)
+                .toInstant();
+
         return incident.getHistorique().stream()
                 .filter(h -> h.nouveauStatut() == Statut.RESOLU
                         || h.nouveauStatut() == Statut.FERME)
                 .map(HistoriqueStatut::dateModification)
                 .filter(Objects::nonNull)
-                .filter(date -> !date.isBefore(
-                        incident.getDateSignalement()))
+                .map(date -> date.atZone(zone).toInstant())
+                .filter(date -> !date.isBefore(signalement))
                 .min(Comparator.naturalOrder())
                 .map(date -> Duration.between(
-                        incident.getDateSignalement(), date
+                        signalement, date
                 ).toSeconds() / 3600.0)
                 .orElse(null);
     }
